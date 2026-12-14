@@ -916,6 +916,12 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 						$sale_price = (float) apply_filters( 'wpcpo_cart_item_sale_price', $ori_product->get_sale_price(), $cart_item );
 						$cart_item['data']->set_sale_price( max( 0, $sale_price + $options_price ) );
 					}
+
+					// WPC Composite Products pins the cart price of the composite line (e.g. 0 for the "exclude" pricing)
+					// through a late 'get_price' filter, which would revert the options price set above. Re-pin the new price.
+					if ( ! empty( $cart_item['wooco_ids'] ) && class_exists( 'WPCleverWooco' ) && method_exists( 'WPCleverWooco', 'set_cart_price' ) && method_exists( $cart_item['data'], 'get_pricing' ) && ( $cart_item['data']->get_pricing() !== 'only' ) ) {
+						WPCleverWooco::instance()->set_cart_price( $cart_item['data'], max( 0, $base_price + $options_price ) );
+					}
 				}
 
 				// save $cart_item
