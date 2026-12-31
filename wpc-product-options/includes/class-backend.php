@@ -93,21 +93,22 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
 
         public function custom_column_value( $column, $post_id ) {
             if ( $column == 'desc' ) {
-                echo get_the_excerpt( $post_id );
+                echo wp_kses_post( get_the_excerpt( $post_id ) );
             }
 
             if ( $column == 'summary' ) {
-                $fields    = get_post_meta( $post_id, 'wpcpo-fields', true );
-                $apply_for = get_post_meta( $post_id, 'wpcpo-apply-for', true );
-                $apply     = (array) get_post_meta( $post_id, 'wpcpo-apply', true );
-                $priority  = get_post_meta( $post_id, 'wpcpo-priority', true );
-                $priority  = ( $priority !== '' && $priority !== false ) ? absint( $priority ) : 1;
+                $fields     = get_post_meta( $post_id, 'wpcpo-fields', true );
+                $apply_for  = (string) get_post_meta( $post_id, 'wpcpo-apply-for', true );
+                $apply      = (array) get_post_meta( $post_id, 'wpcpo-apply', true );
+                $priority   = get_post_meta( $post_id, 'wpcpo-priority', true );
+                $priority   = ( $priority !== '' && $priority !== false ) ? absint( $priority ) : 1;
+                $apply_text = in_array( $apply_for, [
+                        'all',
+                        'none'
+                ], true ) ? $apply_for : $apply_for . ' - ' . ( ! empty( $apply ) ? implode( ', ', array_map( 'strval', $apply ) ) : '' );
 
-                echo '<div>' . esc_html__( 'Fields', 'wpc-product-options' ) . ': ' . ( ! empty( $fields ) && is_array( $fields ) ? count( $fields ) : '0' ) . '</div>';
-                echo '<div>' . esc_html__( 'Apply', 'wpc-product-options' ) . ': ' . ( in_array( $apply_for, [
-                                'all',
-                                'none'
-                        ] ) ? $apply_for : $apply_for . ' - ' . ( ! empty( $apply ) ? implode( ', ', $apply ) : '' ) ) . '</div>';
+                echo '<div>' . esc_html__( 'Fields', 'wpc-product-options' ) . ': ' . esc_html( ! empty( $fields ) && is_array( $fields ) ? (string) count( $fields ) : '0' ) . '</div>';
+                echo '<div>' . esc_html__( 'Apply', 'wpc-product-options' ) . ': ' . esc_html( $apply_text ) . '</div>';
                 echo '<div>' . esc_html__( 'Priority', 'wpc-product-options' ) . ': ' . esc_html( $priority ) . '</div>';
             }
         }
@@ -138,20 +139,34 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
         }
 
         public function save_product_options( $post_id ) {
-            if ( isset( $_POST['wpcpo-fields'] ) ) {
-                update_post_meta( $post_id, 'wpcpo-fields', self::sanitize_array( $this->validate( wp_unslash( $_POST['wpcpo-fields'] ?? '' ) ) ) );
+            if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $post_id ) ) {
+                return;
+            }
+
+            if ( ! isset( $_POST['wpcpo_meta_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['wpcpo_meta_nonce'] ) ), 'wpcpo_save_meta' ) ) {
+                return;
+            }
+
+            if ( ! current_user_can( 'edit_post', $post_id ) || ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'manage_options' ) ) ) {
+                return;
+            }
+
+            if ( isset( $_POST['wpcpo-fields'] ) && is_array( $_POST['wpcpo-fields'] ) ) {
+                $raw_fields = map_deep( wp_unslash( $_POST['wpcpo-fields'] ), 'wp_kses_post' );
+                update_post_meta( $post_id, 'wpcpo-fields', self::sanitize_array( $this->validate( $raw_fields ) ) );
             }
 
             if ( isset( $_POST['wpcpo-apply-for'] ) ) {
-                update_post_meta( $post_id, 'wpcpo-apply-for', sanitize_text_field( wp_unslash( $_POST['wpcpo-apply-for'] ?? '' ) ) );
+                update_post_meta( $post_id, 'wpcpo-apply-for', sanitize_text_field( wp_unslash( $_POST['wpcpo-apply-for'] ) ) );
             }
 
             if ( isset( $_POST['wpcpo-apply'] ) ) {
-                update_post_meta( $post_id, 'wpcpo-apply', self::sanitize_array( wp_unslash( $_POST['wpcpo-apply'] ?? '' ) ) );
+                $raw_apply = map_deep( wp_unslash( $_POST['wpcpo-apply'] ), 'sanitize_text_field' );
+                update_post_meta( $post_id, 'wpcpo-apply', self::sanitize_array( $raw_apply ) );
             }
 
             if ( isset( $_POST['wpcpo-display'] ) ) {
-                update_post_meta( $post_id, 'wpcpo-display', sanitize_text_field( wp_unslash( $_POST['wpcpo-display'] ?? '' ) ) );
+                update_post_meta( $post_id, 'wpcpo-display', sanitize_text_field( wp_unslash( $_POST['wpcpo-display'] ) ) );
             }
 
             // Save priority (1-100, default 1)
@@ -163,19 +178,36 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
         }
 
         public function sanitize_array( $arr ) {
+            $clean = [];
+
             foreach ( (array) $arr as $k => $v ) {
+                $clean_k = is_string( $k ) ? sanitize_text_field( $k ) : $k;
+
                 if ( is_array( $v ) ) {
-                    $arr[ $k ] = self::sanitize_array( $v );
+                    $clean[ $clean_k ] = self::sanitize_array( $v );
                 } else {
-                    $arr[ $k ] = sanitize_post_field( 'post_content', $v, 0, 'db' );
+                    $clean[ $clean_k ] = sanitize_post_field( 'post_content', $v, 0, 'db' );
                 }
             }
 
-            return $arr;
+            return $clean;
         }
 
         private function validate( $fields ) {
+            if ( ! is_array( $fields ) ) {
+                return [];
+            }
+
             foreach ( $fields as $key => $field ) {
+                if ( ! is_array( $field ) ) {
+                    unset( $fields[ $key ] );
+                    continue;
+                }
+
+                if ( isset( $field['type'] ) ) {
+                    $field['type'] = sanitize_key( $field['type'] );
+                }
+
                 if ( isset( $field['custom_price'] ) ) {
                     $field['custom_price'] = preg_replace( '/[^0-9\+\-\*\/\(\)\.vdpqlws]/', '', $field['custom_price'] );
                 } elseif ( isset( $field['options'] ) && is_array( $field['options'] ) ) {
@@ -204,7 +236,9 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
         }
 
         public function enqueue_scripts() {
-            if ( ( 'wpc_product_option' !== get_current_screen()->id ) && ( 'product' !== get_current_screen()->id ) ) {
+            $screen = get_current_screen();
+
+            if ( ! $screen || ( ( 'wpc_product_option' !== $screen->id ) && ( 'product' !== $screen->id ) ) ) {
                 return;
             }
 
@@ -260,6 +294,7 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
         }
 
         function admin_menu_content() {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin tab navigation parameter.
             $active_tab = sanitize_key( wp_unslash( $_GET['tab'] ?? 'settings' ) );
             ?>
             <div class="wpclever_settings_page wrap">
@@ -549,8 +584,10 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
         }
 
         function ajax_search_term() {
-            if ( ! isset( $_REQUEST['nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_REQUEST['nonce'] ) ), 'wpcpo-security' ) || ! ( current_user_can( 'manage_options' ) || current_user_can( 'shop_manager' ) ) ) {
-                die( 'Permissions check failed!' );
+            check_ajax_referer( 'wpcpo-security', 'nonce' );
+
+            if ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'manage_options' ) ) {
+                wp_send_json_error( esc_html__( 'Permissions check failed!', 'wpc-product-options' ), 403 );
             }
 
             $return = [];
@@ -564,6 +601,11 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
                     'name__like' => sanitize_text_field( wp_unslash( $_REQUEST['q'] ?? '' ) ),
             ];
 
+            // Only allow taxonomies attached to products
+            if ( empty( $args['taxonomy'] ) || ! is_object_in_taxonomy( 'product', $args['taxonomy'] ) ) {
+                wp_send_json( [] );
+            }
+
             $terms = get_terms( $args );
 
             if ( is_array( $terms ) && count( $terms ) ) {
@@ -576,6 +618,7 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
         }
 
         private function get_field( $type, $key = '', $data = [], $active = false ) {
+            $type          = sanitize_key( $type );
             $this->field   = $data;
             $text_fields   = [ 'number', 'text', 'password', 'hidden', 'textarea', 'email' ];
             $select_fields = [
@@ -588,9 +631,9 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
                     'select'
             ];
 
-            if ( in_array( $type, $text_fields ) ) {
+            if ( in_array( $type, $text_fields, true ) ) {
                 $file_type = WPCPO_DIR . 'includes/templates/fields/text.php';
-            } elseif ( in_array( $type, $select_fields ) ) {
+            } elseif ( in_array( $type, $select_fields, true ) ) {
                 $file_type = WPCPO_DIR . 'includes/templates/fields/select.php';
             } else {
                 $file_type = WPCPO_DIR . 'includes/templates/fields/' . $type . '.php';
@@ -598,9 +641,9 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
 
             $file_display   = WPCPO_DIR . 'includes/templates/display.php';
             $file_field     = WPCPO_DIR . 'includes/templates/field.php';
-            $this->field_id = $field_id = ! empty( $key ) ? $key : self::generate_key();
+            $this->field_id = $field_id = ! empty( $key ) ? sanitize_key( $key ) : self::generate_key();
 
-            if ( file_exists( $file_type ) ) {
+            if ( ! empty( $type ) && file_exists( $file_type ) ) {
                 include $file_field;
             }
         }
@@ -647,42 +690,50 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
         }
 
         public function ajax_add_field() {
-            if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['nonce'] ) ), 'wpcpo-security' ) || ! ( current_user_can( 'manage_options' ) || current_user_can( 'shop_manager' ) ) ) {
-                die( 'Permissions check failed!' );
+            check_ajax_referer( 'wpcpo-security', 'nonce' );
+
+            if ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'manage_options' ) ) {
+                wp_die( -1, 403 );
             }
 
-            $type = sanitize_text_field( wp_unslash( $_POST['type'] ?? 'text' ) );
+            $type = sanitize_key( wp_unslash( $_POST['type'] ?? 'text' ) );
             $this->get_field( $type, '', [], true );
             wp_die();
         }
 
         public function ajax_add_option() {
-            if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['nonce'] ) ), 'wpcpo-security' ) || ! ( current_user_can( 'manage_options' ) || current_user_can( 'shop_manager' ) ) ) {
-                die( 'Permissions check failed!' );
+            check_ajax_referer( 'wpcpo-security', 'nonce' );
+
+            if ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'manage_options' ) ) {
+                wp_die( -1, 403 );
             }
 
-            $this->field_id = sanitize_text_field( wp_unslash( $_POST['field_id'] ?? '' ) );
-            $type           = sanitize_text_field( wp_unslash( $_POST['type'] ?? '' ) );
+            $this->field_id = sanitize_key( wp_unslash( $_POST['field_id'] ?? '' ) );
+            $type           = sanitize_key( wp_unslash( $_POST['type'] ?? '' ) );
             $this->get_option( [], $type );
             wp_die();
         }
 
         public function ajax_add_dimension() {
-            if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['nonce'] ) ), 'wpcpo-security' ) || ! ( current_user_can( 'manage_options' ) || current_user_can( 'shop_manager' ) ) ) {
-                die( 'Permissions check failed!' );
+            check_ajax_referer( 'wpcpo-security', 'nonce' );
+
+            if ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'manage_options' ) ) {
+                wp_die( -1, 403 );
             }
 
-            $this->field_id = sanitize_text_field( wp_unslash( $_POST['field_id'] ?? '' ) );
+            $this->field_id = sanitize_key( wp_unslash( $_POST['field_id'] ?? '' ) );
             $this->get_dimension( [] );
             wp_die();
         }
 
         public function ajax_add_condition() {
-            if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['nonce'] ) ), 'wpcpo-security' ) || ! ( current_user_can( 'manage_options' ) || current_user_can( 'shop_manager' ) ) ) {
-                die( 'Permissions check failed!' );
+            check_ajax_referer( 'wpcpo-security', 'nonce' );
+
+            if ( ! current_user_can( 'edit_products' ) && ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'manage_options' ) ) {
+                wp_die( -1, 403 );
             }
 
-            $this->field_id = sanitize_text_field( wp_unslash( $_POST['field_id'] ?? '' ) );
+            $this->field_id = sanitize_key( wp_unslash( $_POST['field_id'] ?? '' ) );
             $this->get_condition( [] );
             wp_die();
         }
@@ -714,7 +765,9 @@ if ( ! class_exists( 'Wpcpo_Backend' ) ) {
                     'has_archive'         => false,
                     'exclude_from_search' => true,
                     'publicly_queryable'  => false,
-                    'capability_type'     => 'post',
+                    // Only users who can manage WooCommerce products (shop managers, administrators) can manage option sets
+                    'capability_type'     => 'product',
+                    'map_meta_cap'        => true,
                     'show_in_rest'        => false,
             ];
 

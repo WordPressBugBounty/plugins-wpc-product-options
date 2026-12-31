@@ -8,15 +8,17 @@ Author URI: https://wpclever.net
 Text Domain: wpc-product-options
 Domain Path: /languages/
 Requires Plugins: woocommerce
-Version: 4.1.0
+Version: 4.1.1
 Requires at least: 5.9
 WC requires at least: 3.0
-WC tested up to: 11.3
+WC tested up to: 11.4
 License: GPLv2 or later
-License URI: http://www.gnu.org/licenses/gpl-2.0.html
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 */
 
-! defined( 'WPCPO_VERSION' ) && define( 'WPCPO_VERSION', '4.1.0' );
+defined( 'ABSPATH' ) || exit;
+
+! defined( 'WPCPO_VERSION' ) && define( 'WPCPO_VERSION', '4.1.1' );
 ! defined( 'WPCPO_LITE' ) && define( 'WPCPO_LITE', __FILE__ );
 ! defined( 'WPCPO_FILE' ) && define( 'WPCPO_FILE', __FILE__ );
 ! defined( 'WPCPO_URI' ) && define( 'WPCPO_URI', plugin_dir_url( __FILE__ ) );

@@ -6,6 +6,7 @@ $terms     = get_post_meta( get_the_ID(), 'wpcpo-apply', true );
 $terms     = ( is_array( $terms ) ) ? $terms : [];
 $priority  = get_post_meta( get_the_ID(), 'wpcpo-priority', true );
 $priority  = ( $priority !== '' && $priority !== false ) ? absint( $priority ) : 1;
+wp_nonce_field( 'wpcpo_save_meta', 'wpcpo_meta_nonce' );
 ?>
 <table class="form-table">
     <tr>

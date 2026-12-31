@@ -183,7 +183,13 @@ if ( ! class_exists( 'Wpcpo_Frontend' ) ) {
 		public function display() {
 			global $product;
 
-			if ( ! $product || 'grouped' === $product->get_type() || 'external' === $product->get_type() ) {
+			if ( ! $product || ! is_a( $product, 'WC_Product' ) || 'grouped' === $product->get_type() || 'external' === $product->get_type() ) {
+				return;
+			}
+
+			$product_id = $product->get_id();
+
+			if ( ( 'publish' !== $product->get_status() || post_password_required( $product_id ) ) && ! current_user_can( 'read_post', $product_id ) ) {
 				return;
 			}
 
@@ -198,7 +204,7 @@ if ( ! class_exists( 'Wpcpo_Frontend' ) ) {
 				[
 					'frontend'   => $this,
 					'fields'     => $fields,
-					'product_id' => $product->get_id()
+					'product_id' => $product_id
 				],
 				'wpc-product-options',
 				WPCPO_DIR . 'templates/'
@@ -333,7 +339,7 @@ if ( ! class_exists( 'Wpcpo_Frontend' ) ) {
 				$display_price = '';
 			}
 
-			echo '<div class="wpcpo-total" data-product-name="' . esc_attr( get_the_title() ) . '" data-type="' . esc_attr( $the_product->get_type() ) . '" data-o_price="' . esc_attr( $display_price ) . '" data-price="' . esc_attr( $display_price ) . '" data-product-id="' . esc_attr( $post_id ) . '"></div>';
+			echo '<div class="wpcpo-total" data-product-name="' . esc_attr( get_the_title() ) . '" data-type="' . esc_attr( is_object( $the_product ) ? $the_product->get_type() : '' ) . '" data-o_price="' . esc_attr( $display_price ) . '" data-price="' . esc_attr( $display_price ) . '" data-product-id="' . esc_attr( $post_id ) . '"></div>';
 		}
 
 		public static function get_label_price( $field, $type = '' ) {
@@ -456,7 +462,7 @@ if ( ! class_exists( 'Wpcpo_Frontend' ) ) {
 			$attrs_arr = [];
 
 			foreach ( $attrs as $key => $attr ) {
-				$attrs_arr[] = 'data-' . sanitize_title( str_replace( 'data-', '', $key ) ) . '="' . esc_attr( $attr ) . '"';
+				$attrs_arr[] = 'data-' . sanitize_key( str_replace( 'data-', '', $key ) ) . '="' . esc_attr( $attr ) . '"';
 			}
 
 			return implode( ' ', $attrs_arr );

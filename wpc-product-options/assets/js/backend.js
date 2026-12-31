@@ -234,13 +234,26 @@
         });
     }
 
+    function escape_html(str) {
+        if (str === null || str === undefined) {
+            return '';
+        }
+
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
     function init_logic() {
         let fields = '';
 
         $('.wpcpo-item').each(function () {
             if ($(this).find('.field-logic').length) {
-                let field_id = $(this).data('id');
-                let field_title = $(this).find('.field-logic').val();
+                let field_id = escape_html($(this).data('id'));
+                let field_title = escape_html($(this).find('.field-logic').val());
 
                 fields += '<option value="' + field_id + '">' + field_title + ' (#' + field_id + ')</option>';
             }

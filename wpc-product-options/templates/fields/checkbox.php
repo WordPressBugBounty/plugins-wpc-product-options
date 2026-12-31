@@ -6,7 +6,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$default_value = isset( $_GET[ $key ] ) ? explode( ',', $_GET[ $key ] ) : [];
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only URL query parameter for pre-selecting product options.
+$default_value = isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ? array_map( 'sanitize_text_field', explode( ',', sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) ) ) : [];
 
 if ( empty( $field['options'] ) || ! is_array( $field['options'] ) ) {
     return;
@@ -27,7 +28,7 @@ foreach ( $field['options'] as $option_key => $option ) {
                    data-price-custom="<?php echo esc_attr( $option['custom_price'] ); ?>"
                    value="<?php echo esc_attr( $option['value'] ); ?>" <?php echo esc_attr( ( $field['default_value'] && ( $field['value'] === $option['value'] ) ) || in_array( $option['value'], $default_value ) ? 'checked' : '' ); ?>>
             <?php echo esc_html( $option_label ); ?>
-            <span><?php echo Wpcpo_Frontend::get_label_price( $option, 'option' ); ?></span>
+            <span><?php echo wp_kses_post( Wpcpo_Frontend::get_label_price( $option, 'option' ) ); ?></span>
             <input type="hidden" name="<?php echo esc_attr( $option_key . '[label]' ); ?>"
                    value="<?php echo esc_attr( $option_label ); ?>"/>
             <input type="hidden" name="<?php echo esc_attr( $option_key . '[price_type]' ); ?>"

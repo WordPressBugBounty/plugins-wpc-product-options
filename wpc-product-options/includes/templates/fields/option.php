@@ -17,7 +17,7 @@ $price_type = $this->get_option_value( $option, 'price_type', 'flat' );
     if ( $type === 'image-radio' || $type === 'image-checkbox' ) {
         $image = $this->get_option_value( $option, 'image', 0 );
         echo '<div class="inner-option-image wpcpo-image-selector">';
-        echo '<input type="hidden" class="wpcpo-image-id" name="wpcpo-fields[' . $this->field_id . '][options][' . $option_id . '][image]" value="' . esc_attr( $image ) . '"/>';
+        echo '<input type="hidden" class="wpcpo-image-id" name="' . esc_attr( 'wpcpo-fields[' . $this->field_id . '][options][' . $option_id . '][image]' ) . '" value="' . esc_attr( $image ) . '"/>';
 
         if ( $image ) {
             echo '<span class="wpcpo-image-preview">' . wp_get_attachment_image( $image ) . '</span>';
@@ -32,7 +32,7 @@ $price_type = $this->get_option_value( $option, 'price_type', 'flat' );
     if ( $type === 'color-radio' || $type === 'color-checkbox' ) {
         $color = $this->get_option_value( $option, 'color', '' );
         echo '<div class="inner-option-color wpcpo-color-selector">';
-        echo '<input type="text" class="wpcpo-color-picker" name="wpcpo-fields[' . $this->field_id . '][options][' . $option_id . '][color]" value="' . esc_attr( $color ) . '"/>';
+        echo '<input type="text" class="wpcpo-color-picker" name="' . esc_attr( 'wpcpo-fields[' . $this->field_id . '][options][' . $option_id . '][color]' ) . '" value="' . esc_attr( $color ) . '"/>';
         echo '</div>';
     }
     ?>

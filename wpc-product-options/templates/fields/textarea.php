@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
               data-price-type="<?php echo esc_attr( $field['price_type'] ); ?>"
               data-price="<?php echo esc_attr( $field['price'] ); ?>"
               data-price-custom="<?php echo esc_attr( $field['custom_price'] ); ?>"
-          <?php echo Wpcpo_Frontend::get_min_max_attr( $field ); ?>
+          <?php echo Wpcpo_Frontend::get_min_max_attr( $field ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Attributes are escaped in Wpcpo_Frontend::get_min_max_attr(). ?>
             <?php echo esc_attr( $field['required'] ? 'required' : '' ); ?>><?php echo esc_textarea( $field['default_value'] ? $field['value'] : '' ); ?></textarea>
 </label>
 <?php if ( $field['enable_price'] ) { ?>

@@ -10,7 +10,8 @@ if ( empty( $field['options'] ) || ! is_array( $field['options'] ) ) {
     return;
 }
 
-$default_value      = isset( $_GET[ $key ] ) ? explode( ',', $_GET[ $key ] ) : [];
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only URL query parameter for pre-selecting product options.
+$default_value      = isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ? array_map( 'sanitize_text_field', explode( ',', sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) ) ) : [];
 $tooltip_library    = Wpcpo_Backend::get_setting( 'tooltip_library', 'none' );
 $tooltip_position   = Wpcpo_Backend::get_setting( 'tooltip_position', 'top' );
 $tooltip_image_size = Wpcpo_Backend::get_setting( 'tooltip_image_size', 'woocommerce_thumbnail' );
@@ -32,10 +33,10 @@ foreach ( $field['options'] as $option_key => $option ) {
 
         switch ( $tooltip_library ) {
             case 'tippy':
-                $tooltip_content = 'data-tippy-content="' . esc_attr( htmlentities( '<span class="wpcpo-tippy wpcpo-tippy-' . esc_attr( $option_key ) . '"><span class="wpcpo-tippy-inner"><span class="wpcpo-tippy-image">' . wp_get_attachment_image( $option['image'], $tooltip_image_size ) . '</span><span class="wpcpo-tippy-label">' . esc_html( $option_label ) . '</span></span></span>' ) ) . '"';
+                $tooltip_content = htmlentities( '<span class="wpcpo-tippy wpcpo-tippy-' . esc_attr( $option_key ) . '"><span class="wpcpo-tippy-inner"><span class="wpcpo-tippy-image">' . wp_get_attachment_image( $option['image'], $tooltip_image_size ) . '</span><span class="wpcpo-tippy-label">' . esc_html( $option_label ) . '</span></span></span>' );
                 break;
             case 'hint':
-                $tooltip_content = 'aria-label="' . esc_attr( $option_label ) . '"';
+                $tooltip_content = $option_label;
                 break;
             default:
                 $tooltip_content = '';
@@ -53,11 +54,11 @@ foreach ( $field['options'] as $option_key => $option ) {
         <?php
         switch ( $tooltip_library ) {
             case 'tippy':
-                echo '<label for="' . esc_attr( $option_key ) . '" class="' . esc_attr( $tooltip_class ) . '" ' . $tooltip_content . '>';
+                echo '<label for="' . esc_attr( $option_key ) . '" class="' . esc_attr( $tooltip_class ) . '" data-tippy-content="' . esc_attr( $tooltip_content ) . '">';
                 break;
             case 'hint':
                 echo '<label for="' . esc_attr( $option_key ) . '">';
-                echo '<span class="label-inner ' . esc_attr( $tooltip_class ) . '" ' . $tooltip_content . '>';
+                echo '<span class="label-inner ' . esc_attr( $tooltip_class ) . '" aria-label="' . esc_attr( $tooltip_content ) . '">';
                 break;
             default:
                 echo '<label for="' . esc_attr( $option_key ) . '">';
@@ -71,7 +72,7 @@ foreach ( $field['options'] as $option_key => $option ) {
             echo '<span class="label-name">' . esc_html( $option['name'] ) . '</span>';
         }
 
-        echo Wpcpo_Frontend::get_label_price( $option, 'option' );
+        echo wp_kses_post( Wpcpo_Frontend::get_label_price( $option, 'option' ) );
 
         do_action( 'wpcpo_image_checkbox_option_after', $option, $field );
 

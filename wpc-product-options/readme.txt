@@ -4,9 +4,9 @@ Donate link: https://wpclever.net
 Tags: woocommerce, wpc, options, product options, product addons
 Requires at least: 5.9
 Tested up to: 7.2
-Stable tag: 4.1.0
+Stable tag: 4.1.1
 License: GPLv2 or later
-License URI: http://www.gnu.org/licenses/gpl-2.0.html
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 WPC Product Options brings about the power of adjusting prices with highly customizable additional fields for products.
 
@@ -89,6 +89,9 @@ Please try other plugins from us:
 5. When adding/editing the product, you can choose the Product Options tab then add some options as you want
 
 == Changelog ==
+
+= 4.1.1 =
+* Fixed: Vulnerability issue where users with the Author role could create product option sets, reported by Soumik Misra
 
 = 4.1.0 =
 * Added: Font selector option (Premium) - offer Google Fonts with a price for each font and a live preview text

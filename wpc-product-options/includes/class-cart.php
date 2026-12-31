@@ -48,8 +48,18 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 		}
 
 		function process_file_link() {
+			$unsafe_inline_mimes = [
+				'text/html',
+				'application/xhtml+xml',
+				'image/svg+xml',
+				'text/xml',
+				'application/xml',
+				'text/javascript',
+				'application/javascript',
+			];
+
 			// cart file download
-			if ( isset( $_GET['wpcpo-key'], $_GET['wpcpo-cart-item'] ) && isset( $_GET['_wpnonce'] ) && ( false !== wp_verify_nonce( $_GET['_wpnonce'], 'wpcpo_cart_file' ) ) ) {
+			if ( isset( $_GET['wpcpo-key'], $_GET['wpcpo-cart-item'], $_GET['_wpnonce'] ) && ( false !== wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'wpcpo_cart_file' ) ) ) {
 				$file_key      = sanitize_text_field( wp_unslash( $_GET['wpcpo-key'] ) );
 				$cart_item_key = sanitize_text_field( wp_unslash( $_GET['wpcpo-cart-item'] ) );
 
@@ -57,13 +67,17 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 					$file_key = 'wpcpo-' . $file_key;
 				}
 
-				if ( isset( WC()->cart->cart_contents[ $cart_item_key ]['wpcpo-options'][ $file_key ]['url'] ) ) {
-					$file_name     = WC()->cart->cart_contents[ $cart_item_key ]['wpcpo-options'][ $file_key ]['value'];
+				if ( ! empty( WC()->cart ) && isset( WC()->cart->cart_contents[ $cart_item_key ]['wpcpo-options'][ $file_key ]['url'] ) ) {
+					$file_name     = sanitize_file_name( basename( (string) WC()->cart->cart_contents[ $cart_item_key ]['wpcpo-options'][ $file_key ]['value'] ) );
 					$tmp_file_name = WC()->cart->cart_contents[ $cart_item_key ]['wpcpo-options'][ $file_key ]['file'];
 
 					// Security: validate the file path is within the uploads directory
 					if ( ! $this->validate_file_path( $tmp_file_name ) ) {
 						wp_die( esc_html__( 'Invalid file path.', 'wpc-product-options' ), 403 );
+					}
+
+					if ( ! file_exists( $tmp_file_name ) ) {
+						wp_die( esc_html__( 'File not found.', 'wpc-product-options' ), 404 );
 					}
 
 					$mime_type = false;
@@ -82,11 +96,14 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 						ob_end_clean();
 					}
 
-					header( "Expires: 0" );
-					header( "Cache-Control: must-revalidate, post-check=0, pre-check=0" );
-					header( "Cache-Control: private", false );
+					header( 'Expires: 0' );
+					header( 'Cache-Control: must-revalidate, post-check=0, pre-check=0' );
+					header( 'Cache-Control: private', false );
+					header( 'X-Content-Type-Options: nosniff' );
 
-					if ( isset( $_GET['force_download'] ) && $_GET['force_download'] === '1' ) {
+					$force_download = ( isset( $_GET['force_download'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['force_download'] ) ) ) || ( $mime_type && in_array( strtolower( $mime_type ), $unsafe_inline_mimes, true ) );
+
+					if ( $force_download ) {
 						header( 'Content-disposition: attachment; filename="' . $file_name . '"' );
 					}
 
@@ -94,18 +111,18 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 						header( "Content-type: $mime_type" );
 					}
 
-					header( "Content-Transfer-Encoding: binary" );
-					header( "Content-Length: " . filesize( $tmp_file_name ) );
-					readfile( $tmp_file_name );
+					header( 'Content-Transfer-Encoding: binary' );
+					header( 'Content-Length: ' . filesize( $tmp_file_name ) );
+					readfile( $tmp_file_name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
 
 					exit();
 				}
 			}
 
 			// order file download
-			if ( isset( $_GET['wpcpo-key'], $_GET['wpcpo-order-item'] ) && isset( $_GET['_wpnonce'] ) ) {
+			if ( isset( $_GET['wpcpo-key'], $_GET['wpcpo-order-item'], $_GET['_wpnonce'] ) ) {
 				$file_key      = sanitize_text_field( wp_unslash( $_GET['wpcpo-key'] ) );
-				$order_item_id = absint( $_GET['wpcpo-order-item'] );
+				$order_item_id = absint( wp_unslash( $_GET['wpcpo-order-item'] ) );
 
 				if ( ! $order_item_id ) {
 					wp_die( esc_html__( 'Invalid order item.', 'wpc-product-options' ), 400 );
@@ -135,10 +152,9 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 				$nonce               = sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) );
 				$order_key           = sanitize_text_field( wp_unslash( $_GET['order_key'] ?? ( $_GET['wpcpo-order-key'] ?? '' ) ) );
 				$has_valid_order_key = ! empty( $order_key ) && hash_equals( (string) $order->get_order_key(), $order_key );
-				$has_valid_nonce     = false !== wp_verify_nonce( $nonce, 'wpcpo_order_file' );
 
 				// Validate security token: require either a valid nonce or a valid order key
-				if ( ! $has_valid_nonce && ! $has_valid_order_key ) {
+				if ( ! wp_verify_nonce( $nonce, 'wpcpo_order_file' ) && ! $has_valid_order_key ) {
 					wp_die( esc_html__( 'Invalid security token.', 'wpc-product-options' ), 403 );
 				}
 
@@ -170,7 +186,7 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 				}
 
 				if ( ( $options = wc_get_order_item_meta( $order_item_id, '_wpcpo_options_v2' ) ) && isset( $options[ $file_key ] ) ) {
-					$file_name     = $options[ $file_key ]['value'];
+					$file_name     = sanitize_file_name( basename( (string) $options[ $file_key ]['value'] ) );
 					$tmp_file_name = $options[ $file_key ]['file'];
 
 					// Security: validate the file path is within the uploads directory
@@ -198,11 +214,14 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 						ob_end_clean();
 					}
 
-					header( "Expires: 0" );
-					header( "Cache-Control: must-revalidate, post-check=0, pre-check=0" );
-					header( "Cache-Control: private", false );
+					header( 'Expires: 0' );
+					header( 'Cache-Control: must-revalidate, post-check=0, pre-check=0' );
+					header( 'Cache-Control: private', false );
+					header( 'X-Content-Type-Options: nosniff' );
 
-					if ( isset( $_GET['force_download'] ) && $_GET['force_download'] === '1' ) {
+					$force_download = ( isset( $_GET['force_download'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['force_download'] ) ) ) || ( $mime_type && in_array( strtolower( $mime_type ), $unsafe_inline_mimes, true ) );
+
+					if ( $force_download ) {
 						header( 'Content-disposition: attachment; filename="' . $file_name . '"' );
 					}
 
@@ -210,9 +229,9 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 						header( "Content-type: $mime_type" );
 					}
 
-					header( "Content-Transfer-Encoding: binary" );
-					header( "Content-Length: " . filesize( $tmp_file_name ) );
-					readfile( $tmp_file_name );
+					header( 'Content-Transfer-Encoding: binary' );
+					header( 'Content-Length: ' . filesize( $tmp_file_name ) );
+					readfile( $tmp_file_name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
 
 					exit();
 				}
@@ -239,7 +258,10 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 		}
 
 		public function add_to_cart_validation( $passed, $product_id ) {
-			if ( isset( $_REQUEST['order_again'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Request is handled upstream by WooCommerce add-to-cart flow.
+			$post_data = wc_clean( wp_unslash( $_REQUEST ) );
+
+			if ( isset( $post_data['order_again'] ) ) {
 				return $passed;
 			}
 
@@ -247,7 +269,6 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 
 			// check required
 			if ( ( $fields = Wpcpo_Frontend::get_required_fields( $_product ) ) && ! empty( $fields ) ) {
-				$post_data           = $_REQUEST;
 				$has_required_fields = true;
 
 				foreach ( $fields as $key => $field ) {
@@ -286,32 +307,35 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 
 			// check file
 			if ( ( $fields = Wpcpo_Frontend::get_file_fields( $_product ) ) && ! empty( $fields ) ) {
-				$post_data = $_REQUEST;
-
 				foreach ( $post_data as $key => $data ) {
 					if ( str_starts_with( $key, 'wpcpo-' ) && isset( $data['type'] ) && $data['type'] === 'file' && isset( $data['value'] ) && $data['value'] !== '' ) {
 						// check file
-						if ( ! empty( $_FILES[ $key ] ) && ! empty( $_FILES[ $key ]['name'] ) && isset( $fields[ $key ] ) ) {
-							$exts     = array_map( 'trim', explode( ',', Wpcpo_Backend::upload_filetypes( $fields[ $key ]['filetypes'] ) ) );
-							$ext      = '.' . strtolower( pathinfo( $_FILES[ $key ]['name'], PATHINFO_EXTENSION ) );
-							$size_min = absint( $fields[ $key ]['size_min'] ?? 0 );
-							$size_max = absint( $fields[ $key ]['size_max'] ?? wp_max_upload_size() );
+						// phpcs:ignore WordPress.Security.NonceVerification.Missing -- File upload is validated inside WooCommerce add-to-cart flow.
+						if ( isset( $_FILES[ $key ]['name'], $_FILES[ $key ]['size'], $fields[ $key ] ) && '' !== $_FILES[ $key ]['name'] ) {
+							// phpcs:ignore WordPress.Security.NonceVerification.Missing -- File upload is validated inside WooCommerce add-to-cart flow.
+							$file_name = sanitize_file_name( wp_unslash( $_FILES[ $key ]['name'] ) );
+							// phpcs:ignore WordPress.Security.NonceVerification.Missing -- File upload is validated inside WooCommerce add-to-cart flow.
+							$file_size = absint( $_FILES[ $key ]['size'] );
+							$exts      = array_map( 'trim', explode( ',', Wpcpo_Backend::upload_filetypes( $fields[ $key ]['filetypes'] ) ) );
+							$ext       = '.' . strtolower( pathinfo( $file_name, PATHINFO_EXTENSION ) );
+							$size_min  = absint( $fields[ $key ]['size_min'] ?? 0 );
+							$size_max  = absint( $fields[ $key ]['size_max'] ?? wp_max_upload_size() );
 
-							if ( ! in_array( $ext, $exts ) ) {
+							if ( ! in_array( $ext, $exts, true ) ) {
 								wc_add_notice( esc_html__( 'You cannot add this product to the cart.', 'wpc-product-options' ), 'error' );
 								wc_add_notice( esc_html__( 'The uploaded file has an incorrect extension.', 'wpc-product-options' ), 'error' );
 
 								return false;
 							}
 
-							if ( $size_min && ( $size_min > absint( $_FILES[ $key ]['size'] ) ) ) {
+							if ( $size_min && ( $size_min > $file_size ) ) {
 								wc_add_notice( esc_html__( 'You cannot add this product to the cart.', 'wpc-product-options' ), 'error' );
 								wc_add_notice( sprintf( /* translators: file size */ esc_html__( 'The uploaded file must be larger than %s in size.', 'wpc-product-options' ), size_format( $size_min ) ), 'error' );
 
 								return false;
 							}
 
-							if ( $size_max && ( $size_max < absint( $_FILES[ $key ]['size'] ) ) ) {
+							if ( $size_max && ( $size_max < $file_size ) ) {
 								wc_add_notice( esc_html__( 'You cannot add this product to the cart.', 'wpc-product-options' ), 'error' );
 								wc_add_notice( sprintf( /* translators: file size */ esc_html__( 'The uploaded file exceeds %s in size.', 'wpc-product-options' ), size_format( $size_max ) ), 'error' );
 
@@ -326,11 +350,13 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 		}
 
 		public function add_cart_item_data( $cart_item_data, $product_id, $variation_id = 0 ) {
-			if ( ! isset( $_REQUEST ) || empty( $product_id ) || ! empty( $cart_item_data['wpcpo-options'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Request is handled upstream by WooCommerce add-to-cart flow.
+			if ( empty( $_REQUEST ) || empty( $product_id ) || ! empty( $cart_item_data['wpcpo-options'] ) ) {
 				return $cart_item_data;
 			}
 
-			$post_data    = $_REQUEST;
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Request is handled upstream by WooCommerce add-to-cart flow.
+			$post_data    = wc_clean( wp_unslash( $_REQUEST ) );
 			$post_options = [];
 
 			// Saved configuration is the only trusted source for option data and prices
@@ -338,7 +364,7 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 
 			foreach ( $post_data as $key => $data ) {
 				if ( str_starts_with( $key, 'wpcpo-' ) && is_array( $data ) && isset( $data['value'] ) && $data['value'] !== '' ) {
-					$clean_key = sanitize_text_field( wp_unslash( $key ) );
+					$clean_key = sanitize_text_field( $key );
 
 					if ( apply_filters( 'wpcpo_clear_request_data', true, $cart_item_data, $product_id ) ) {
 						unset( $_REQUEST[ $key ] );
@@ -356,9 +382,26 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 							continue;
 						}
 
-						if ( ! empty( $_FILES[ $key ] ) && ! empty( $_FILES[ $key ]['name'] ) ) {
-							$_FILES[ $key ]['name'] = sanitize_file_name( $_FILES[ $key ]['name'] );
-							$upload                 = $this->handle_upload( $_FILES[ $key ] );
+						// phpcs:ignore WordPress.Security.NonceVerification.Missing -- File upload is validated inside WooCommerce add-to-cart flow.
+						if ( isset( $_FILES[ $key ]['name'], $_FILES[ $key ]['type'], $_FILES[ $key ]['tmp_name'], $_FILES[ $key ]['error'], $_FILES[ $key ]['size'] ) && '' !== $_FILES[ $key ]['name'] ) {
+							$file_array = [
+								'name'     => sanitize_file_name( wp_unslash( $_FILES[ $key ]['name'] ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Validated inside WooCommerce add-to-cart flow.
+								'type'     => sanitize_mime_type( wp_unslash( $_FILES[ $key ]['type'] ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Validated inside WooCommerce add-to-cart flow.
+								'tmp_name' => sanitize_text_field( $_FILES[ $key ]['tmp_name'] ), // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Server temporary path; unslashing breaks Windows paths.
+								'error'    => absint( $_FILES[ $key ]['error'] ), // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Validated inside WooCommerce add-to-cart flow.
+								'size'     => absint( $_FILES[ $key ]['size'] ), // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Validated inside WooCommerce add-to-cart flow.
+							];
+
+							$exts     = array_map( 'trim', explode( ',', Wpcpo_Backend::upload_filetypes( $fields[ $clean_key ]['filetypes'] ?? '' ) ) );
+							$ext      = '.' . strtolower( pathinfo( $file_array['name'], PATHINFO_EXTENSION ) );
+							$size_min = absint( $fields[ $clean_key ]['size_min'] ?? 0 );
+							$size_max = absint( $fields[ $clean_key ]['size_max'] ?? wp_max_upload_size() );
+
+							if ( ! in_array( $ext, $exts, true ) || ( $size_min && $size_min > $file_array['size'] ) || ( $size_max && $size_max < $file_array['size'] ) ) {
+								continue;
+							}
+
+							$upload = $this->handle_upload( $file_array );
 
 							if ( $upload && empty( $upload['error'] ) ) {
 								$data = wc_clean( $data );
@@ -397,8 +440,8 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 				$cart_item_data['wpcpo-options'] = $post_options;
 			}
 
-			if ( ! empty( $post_data['wpcpo_url'] ) ) {
-				$cart_item_data['wpcpo-url'] = $post_data['wpcpo_url'];
+			if ( ! empty( $post_data['wpcpo_url'] ) && is_string( $post_data['wpcpo_url'] ) ) {
+				$cart_item_data['wpcpo-url'] = sanitize_text_field( ltrim( $post_data['wpcpo_url'], '?&' ) );
 			}
 
 			return $cart_item_data;
@@ -787,7 +830,7 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 
 				$meta .= '</ul>';
 
-				echo apply_filters( 'wpcpo_order_item_meta', $meta, $item );
+				echo wp_kses_post( apply_filters( 'wpcpo_order_item_meta', $meta, $item ) );
 			}
 		}
 
@@ -984,10 +1027,23 @@ if ( ! class_exists( 'Wpcpo_Cart' ) ) {
 				return $permalink;
 			}
 
-			if ( str_contains( $permalink, '?' ) ) {
-				$permalink .= '&' . $cart_item['wpcpo-url'];
-			} else {
-				$permalink .= '?' . $cart_item['wpcpo-url'];
+			$query_args = [];
+			wp_parse_str( ltrim( (string) $cart_item['wpcpo-url'], '?&' ), $query_args );
+
+			if ( ! empty( $query_args ) && is_array( $query_args ) ) {
+				$clean_args = [];
+
+				foreach ( $query_args as $q_key => $q_val ) {
+					$q_key = sanitize_key( $q_key );
+
+					if ( str_starts_with( $q_key, 'wpcpo-' ) && is_scalar( $q_val ) ) {
+						$clean_args[ $q_key ] = rawurlencode( sanitize_text_field( (string) $q_val ) );
+					}
+				}
+
+				if ( ! empty( $clean_args ) ) {
+					$permalink = add_query_arg( $clean_args, $permalink );
+				}
 			}
 
 			return $permalink;

@@ -2,6 +2,7 @@
 defined( 'ABSPATH' ) || exit;
 
 $display = get_post_meta( get_the_ID(), 'wpcpo-display', true ) ?: 'global';
+wp_nonce_field( 'wpcpo_save_meta', 'wpcpo_meta_nonce' );
 ?>
 <div id='wpcpo_settings' class='panel woocommerce_options_panel wpcpo_settings'>
     <div class="options_group">

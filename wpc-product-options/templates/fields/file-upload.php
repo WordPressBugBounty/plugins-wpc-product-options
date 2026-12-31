@@ -41,7 +41,7 @@ if ( ! empty( $field['size_max'] ) ) {
 }
 
 if ( empty( $min ) ) {
-    echo '<small>' . sprintf(/* translators: file size */ esc_html__( '(%s)', 'wpc-product-options' ), $max ) . '</small>';
+    echo '<small>' . sprintf( /* translators: file size */ esc_html__( '(%s)', 'wpc-product-options' ), esc_html( $max ) ) . '</small>';
 } else {
-    echo '<small>' . sprintf(/* translators: file size */ esc_html__( '(%1$s - %2$s)', 'wpc-product-options' ), $min, $max ) . '</small>';
+    echo '<small>' . sprintf( /* translators: file size */ esc_html__( '(%1$s - %2$s)', 'wpc-product-options' ), esc_html( $min ), esc_html( $max ) ) . '</small>';
 }

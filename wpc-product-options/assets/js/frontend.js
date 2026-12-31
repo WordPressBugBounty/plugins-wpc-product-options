@@ -221,6 +221,19 @@
     });
 })(jQuery);
 
+function wpcpo_escape_html(str) {
+    if (str === null || str === undefined) {
+        return '';
+    }
+
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 function wpcpo_round(value, decimals) {
     return Number(Math.round(value + 'e' + decimals) + 'e-' + decimals);
 }
@@ -403,7 +416,7 @@ function wpcpo_update_total($total) {
 
     html += '<ul>';
     html += `<li>
-<div class="wpcpo-col1"><span>${qty_string}</span> ${name}</div>
+<div class="wpcpo-col1"><span>${qty_string}</span> ${wpcpo_escape_html(name)}</div>
 <div class="wpcpo-col2"><strong><span class="amount">${wpcpo_format_price(total)}</span></strong></div>
 </li>`;
 
@@ -432,7 +445,9 @@ function wpcpo_update_total($total) {
             }
 
             if (enable_price === 1 || wpcpo_vars.summary_free) {
-                let field_price = wpcpo_get_field_price($field, price, qty, total);
+                let field_price = wpcpo_get_field_price($field, price, qty, total),
+                    safe_title = wpcpo_escape_html($field.data('title')),
+                    safe_value = wpcpo_escape_html(value);
 
                 if (!isNaN(field_price)) {
                     total += parseFloat(field_price);
@@ -440,7 +455,7 @@ function wpcpo_update_total($total) {
 
                 if (!isNaN(field_price) || wpcpo_vars.summary_free) {
                     if (isNaN(field_price)) {
-                        html += `<li class="wpcpo-free"><div class="wpcpo-col1"><span>${$field.data('title')}:</span> ${value}</div><div class="wpcpo-col2"><strong><span class="amount">${wpcpo_format_price(field_price)}</span></strong></div></li>`;
+                        html += `<li class="wpcpo-free"><div class="wpcpo-col1"><span>${safe_title}:</span> ${safe_value}</div><div class="wpcpo-col2"><strong><span class="amount">${wpcpo_format_price(field_price)}</span></strong></div></li>`;
                     } else {
                         if (parseFloat(field_price) > 0) {
                             $price_label.html(`(+${wpcpo_format_price(field_price)})`);
@@ -448,14 +463,14 @@ function wpcpo_update_total($total) {
                             $price_label.html(`(${wpcpo_format_price(field_price)})`);
                         }
 
-                        html += `<li><div class="wpcpo-col1"><span>${$field.data('title')}:</span> ${value}</div><div class="wpcpo-col2"><strong><span class="amount">${wpcpo_format_price(field_price)}</span></strong></div></li>`;
+                        html += `<li><div class="wpcpo-col1"><span>${safe_title}:</span> ${safe_value}</div><div class="wpcpo-col2"><strong><span class="amount">${wpcpo_format_price(field_price)}</span></strong></div></li>`;
                     }
                 }
             }
         }
     }
 
-    html += `<li class="wpcpo-subtotal wpcpo-subtotal-${selected}"><span class="wpcpo-clear"><a class="wpcpo-clear-btn" href="javascript:void(0);">${wpcpo_vars.i18n_clear}</a></span><span class="wpcpo-subtotal-amount">${wpcpo_vars.i18n_subtotal}<span class="amount">${wpcpo_format_price(total)}</span></span></li>`;
+    html += `<li class="wpcpo-subtotal wpcpo-subtotal-${selected}"><span class="wpcpo-clear"><a class="wpcpo-clear-btn" href="javascript:void(0);">${wpcpo_escape_html(wpcpo_vars.i18n_clear)}</a></span><span class="wpcpo-subtotal-amount">${wpcpo_escape_html(wpcpo_vars.i18n_subtotal)}<span class="amount">${wpcpo_format_price(total)}</span></span></li>`;
     html += '</ul>';
 
     $total.html(html);
@@ -608,7 +623,7 @@ function wpcpo_init() {
 
     jQuery('.wpcpo-option-field').each(function () {
         if (jQuery(this).attr('maxlength') > 0) {
-            jQuery(this).after('<small class="wpcpo-chars-remaining"><span>' + jQuery(this).attr('maxlength') + '</span> ' + wpcpo_vars.i18n_remaining + '</small>');
+            jQuery(this).after('<small class="wpcpo-chars-remaining"><span>' + parseInt(jQuery(this).attr('maxlength'), 10) + '</span> ' + wpcpo_escape_html(wpcpo_vars.i18n_remaining) + '</small>');
         }
     });
 

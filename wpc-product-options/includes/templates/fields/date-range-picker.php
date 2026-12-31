@@ -34,10 +34,10 @@ $price_type = $this->get_field_value( 'price_type', 'flat' );
     <div class="wpcpo-item-line">
         <label><?php esc_html_e( 'Date format', 'wpc-product-options' ); ?></label>
         <select name="<?php echo esc_attr( 'wpcpo-fields[' . $this->field_id . '][format]' ); ?>">
-            <option value="F j, Y" <?php selected( $this->get_field_value( 'format' ), 'F j, Y' ); ?>><?php echo wp_date( 'F j, Y' ); ?></option>
-            <option value="Y-m-d" <?php selected( $this->get_field_value( 'format' ), 'Y-m-d' ); ?>><?php echo wp_date( 'Y-m-d' ); ?></option>
-            <option value="m/d/Y" <?php selected( $this->get_field_value( 'format' ), 'm/d/Y' ); ?>><?php echo wp_date( 'm/d/Y' ); ?></option>
-            <option value="d/m/Y" <?php selected( $this->get_field_value( 'format' ), 'd/m/Y' ); ?>><?php echo wp_date( 'd/m/Y' ); ?></option>
+            <option value="F j, Y" <?php selected( $this->get_field_value( 'format' ), 'F j, Y' ); ?>><?php echo esc_html( wp_date( 'F j, Y' ) ); ?></option>
+            <option value="Y-m-d" <?php selected( $this->get_field_value( 'format' ), 'Y-m-d' ); ?>><?php echo esc_html( wp_date( 'Y-m-d' ) ); ?></option>
+            <option value="m/d/Y" <?php selected( $this->get_field_value( 'format' ), 'm/d/Y' ); ?>><?php echo esc_html( wp_date( 'm/d/Y' ) ); ?></option>
+            <option value="d/m/Y" <?php selected( $this->get_field_value( 'format' ), 'd/m/Y' ); ?>><?php echo esc_html( wp_date( 'd/m/Y' ) ); ?></option>
         </select>
     </div>
     <div class="wpcpo-item-line">

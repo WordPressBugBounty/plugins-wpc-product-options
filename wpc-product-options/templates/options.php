@@ -39,6 +39,12 @@ defined( 'ABSPATH' ) || exit;
                     'id'               => $key,
             ] );
 
+            $field['type'] = sanitize_key( $field['type'] );
+
+            if ( empty( $field['type'] ) ) {
+                continue;
+            }
+
             $field_class = apply_filters( 'wpcpo_field_class', 'wpcpo-option wpcpo-option-' . $field['type'] . ( $field['required'] ? ' wpcpo-required' : '' ), $field, $product_id );
             $field_attrs = apply_filters( 'wpcpo_field_attrs', [
                     'key'        => $key,
@@ -47,7 +53,7 @@ defined( 'ABSPATH' ) || exit;
                     'conditions' => wc_string_to_bool( $field['enable_logic'] ) && ! empty( $field['logic_conditions'] ) ? wp_json_encode( $field['logic_conditions'] ) : ''
             ], $field, $product_id );
             ?>
-            <div class="<?php echo esc_attr( $field_class ); ?>" <?php echo $frontend->data_attributes( $field_attrs ); ?>>
+            <div class="<?php echo esc_attr( $field_class ); ?>" <?php echo $frontend->data_attributes( $field_attrs ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Attributes are escaped in Wpcpo_Frontend::data_attributes(). ?>>
                 <?php if ( str_contains( $field['type'], 'appearance-' ) ) {
                     wc_get_template(
                             'fields/' . $field['type'] . '.php',
@@ -62,7 +68,7 @@ defined( 'ABSPATH' ) || exit;
                     if ( ! $field['hide_title'] ) { ?>
                         <div class="wpcpo-option-name">
                             <strong><?php echo esc_html( $field['title'] ); ?></strong>
-                            <span><?php echo $frontend->get_label_price( $field ); ?></span>
+                            <span><?php echo wp_kses_post( $frontend->get_label_price( $field ) ); ?></span>
                             <?php if ( $field['type'] === 'file-upload' ) { ?>
                                 <span class="wpcpo-file-name"></span>
                             <?php } ?>

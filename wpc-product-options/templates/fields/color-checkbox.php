@@ -6,7 +6,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$default_value = isset( $_GET[ $key ] ) ? explode( ',', $_GET[ $key ] ) : [];
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only URL query parameter for pre-selecting product options.
+$default_value = isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ? array_map( 'sanitize_text_field', explode( ',', sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) ) ) : [];
 
 if ( empty( $field['options'] ) || ! is_array( $field['options'] ) ) {
     return;
@@ -35,7 +36,7 @@ foreach ( $field['options'] as $option_key => $option ) {
                 echo '<span class="label-name">' . esc_html( $option['name'] ) . '</span>';
             }
 
-            echo Wpcpo_Frontend::get_label_price( $option, 'option' );
+            echo wp_kses_post( Wpcpo_Frontend::get_label_price( $option, 'option' ) );
 
             do_action( 'wpcpo_color_checkbox_option_after', $option, $field );
             ?>
